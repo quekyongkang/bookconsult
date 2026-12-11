@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Math Consultation Booking</title>
+  <style>
+    :root { --bg:#F2F2F2; --ink:#141414; --acc:#E2E800; --line:#D6D6D6; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#141414; --ink:#F2F2F2; --line:#444; } }
+    html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, sans-serif; }
+    #gate { min-height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px; text-align:center; }
+    h1 { margin:0; font-size:24px; }
+    button { font:inherit; font-weight:600; padding:12px 20px; border:0; border-radius:12px; background:var(--acc); color:#141414; cursor:pointer; }
+    button:active { transform:scale(.95); }
+    #msg { margin:0; min-height:1.4em; font-size:14px; }
+    #manual { font-size:13px; }
+    #manual input { font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; }
+    #app { position:fixed; inset:0; width:100%; height:100%; border:0; display:none; background:var(--bg); }
+  </style>
+</head>
+<body>
+  <div id="gate">
+    <h1>Math Consultation Booking with Mr Quek</h1>
+    <p>Sign in with your school Google account to continue.</p>
+    <button id="login">Sign in with school account</button>
+    <p id="msg" role="alert"></p>
+    <details id="manual"><summary>Popup not working? Paste your code</summary>
+      <input id="codeIn" placeholder="Paste code"> <button id="useCode">Use code</button>
+    </details>
+  </div>
+  <iframe id="app" title="Consultation booking"></iframe>
+
+<script>
+  const APP_URL  = 'https://script.google.com/macros/s/APP_DEPLOYMENT_ID/exec';     // deployment A (Anyone)
+  const AUTH_URL = 'https://script.google.com/macros/s/AUTH_DEPLOYMENT_ID/exec';    // deployment B (Anyone within organisation)
+  const $ = id => document.getElementById(id);
+  const say = t => $('msg').textContent = t || '';
+
+  function expiry(t) {
+    try { return Number(atob(String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')).split('|')[1]) || 0; }
+    catch (e) { return 0; }
+  }
+  function openApp(t) {
+    if (expiry(t) <= Date.now()) { say('That sign-in has expired. Please sign in again.'); return; }
+    try { sessionStorage.setItem('cbs', t); } catch (e) {}
+    $('app').src = APP_URL + '?t=' + encodeURIComponent(t);
+    $('app').style.display = 'block'; $('gate').style.display = 'none';
+  }
+  function showGate() {
+    try { sessionStorage.removeItem('cbs'); } catch (e) {}
+    $('app').src = 'about:blank'; $('app').style.display = 'none'; $('gate').style.display = 'flex'; say('');
+  }
+
+  $('login').onclick = () => {                       // must run inside the click, or popup blockers stop it
+    const w = 480, h = 600, l = (screen.width - w) / 2, t = (screen.height - h) / 2;
+    const p = window.open(AUTH_URL + '?mode=auth', 'cbAuth', 'width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
+    say(p ? '' : 'Please allow pop-ups for this page, then try again.');
+  };
+  $('useCode').onclick = () => openApp($('codeIn').value.trim());
+
+  addEventListener('message', e => {
+    if (!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
+    if (e.data.type === 'ORG_AUTH_SUCCESS' && e.data.session) {
+      try { e.source.postMessage({ type: 'ORG_AUTH_ACK' }, e.origin); } catch (x) {}
+      openApp(e.data.session);
+    } else if (e.data.type === 'switch-account') showGate();    // sent by the app
+  });
+
+  try { const s = sessionStorage.getItem('cbs'); if (s && expiry(s) > Date.now()) openApp(s); } catch (e) {}   // survive refresh
+</script>
+</body>
+</html>
