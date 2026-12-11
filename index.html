@@ -52,10 +52,22 @@
     $('app').src = 'about:blank'; $('app').style.display = 'none'; $('gate').style.display = 'flex'; say('');
   }
 
-  $('login').onclick = () => {                       // must run inside the click, or popup blockers stop it
+  let poll = null;
+  $('login').onclick = () => {
+    const n = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
     const w = 480, h = 600, l = (screen.width - w) / 2, t = (screen.height - h) / 2;
-    const p = window.open(AUTH_URL + '?mode=auth', 'cbAuth', 'width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
-    say(p ? '' : 'Please allow pop-ups for this page, then try again.');
+    const p = window.open(AUTH_URL + '?mode=auth&n=' + n, 'cbAuth', 'width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
+    if (!p) return say('Please allow pop-ups for this page, then try again.');
+    say('Waiting for you to sign in…');
+    clearInterval(poll);
+    const until = Date.now() + 180000;
+    poll = setInterval(async () => {
+      if (Date.now() > until) { clearInterval(poll); return say('Sign-in timed out. Please try again.'); }
+      try {
+        const r = await (await fetch(APP_URL + '?mode=claim&n=' + n)).json();
+        if (r.ok) { clearInterval(poll); try { p.close(); } catch (e) {} openApp(r.session); }
+      } catch (e) {}
+    }, 1500);
   };
   $('useCode').onclick = () => openApp($('codeIn').value.trim());
 
