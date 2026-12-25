@@ -155,6 +155,7 @@
     try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
     S.popup = null; S.phase = 'loading';
     try { sessionStorage.setItem('cbs', t); } catch (e) {}
+    S.token = t; armExpiry();
     const app = $('app');
     app.onload = () => { if (S.phase === 'loading') reveal(); };
     app.src = APP_URL + '?t=' + encodeURIComponent(t);
@@ -167,8 +168,26 @@
     $('app').classList.add('on'); $('loading').classList.remove('on');
     $('gate').style.visibility = 'hidden';
   }
+  /* Sessions are fixed at sign-in and never renewed. The app returns to this gate when its timer reaches zero;
+     this is a backstop (sleeping tab, frozen app) that keeps nothing past expiry plus the 2-minute confirm grace. */
+  const GRACE = 150000;
+  function expired() { return !S.token || expiry(S.token) <= Date.now(); }
+  function armExpiry() {
+    clearTimeout(S.expTimer); clearTimeout(S.dropTimer);
+    if (!S.token) return;
+    const exp = expiry(S.token);
+    S.dropTimer = setTimeout(() => { try { sessionStorage.removeItem('cbs'); } catch (e) {} }, Math.max(0, exp - Date.now()));   // a refresh after expiry never resumes
+    S.expTimer = setTimeout(checkExpiry, Math.max(0, exp + GRACE - Date.now()));
+  }
+  function checkExpiry() {
+    if (!S.token) return;
+    const exp = expiry(S.token);
+    if (exp <= Date.now()) try { sessionStorage.removeItem('cbs'); } catch (e) {}
+    if ((S.phase === 'app' || S.phase === 'loading') && exp + GRACE <= Date.now()) showGate('Your sign-in has expired. Please sign in again.');
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkExpiry(); });
   function showGate(text) {
-    stopPoll(); clearTimeout(S.loadTimer);
+    stopPoll(); clearTimeout(S.loadTimer); clearTimeout(S.expTimer); clearTimeout(S.dropTimer); S.token = null;
     try { sessionStorage.removeItem('cbs'); } catch (e) {}
     S.phase = 'gate';
     const app = $('app'); app.onload = null; app.classList.remove('on');
@@ -206,10 +225,9 @@
       try { e.source.postMessage({ type: 'ORG_AUTH_ACK' }, e.origin); } catch (x) {}
       openApp(e.data.session, 'message');
     } else if (e.data.type === 'switch-account') {
-      if (S.phase === 'app' || S.phase === 'loading') showGate();     // sent by the app on AUTH or "Sign in with another email"
-    } else if (e.data.type === 'session-renew' && e.data.session && looksLikeToken(e.data.session) && (S.phase === 'app' || S.phase === 'loading')) {
-      if (expiry(e.data.session) > Date.now()) try { sessionStorage.setItem('cbs', e.data.session); } catch (x) {}   // optional: app may send its renewed session
-    }
+      if (S.phase === 'app' || S.phase === 'loading')                 // sent by the app on AUTH, at the end of its timer, or "Sign in with another email"
+        showGate(e.data.reason === 'expired' || expired() ? 'Your sign-in has expired. Please sign in again.' : '');
+    }                                                                 // session-renew is ignored: sessions are never extended
   });
 
   /* ---------- resume after a refresh ---------- */
