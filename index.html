@@ -5,81 +5,215 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Math Consultation Booking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#F2F2F2; --ink:#141414; --acc:#E2E800; --line:#D6D6D6; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#141414; --ink:#F2F2F2; --line:#444; } }
-    html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, sans-serif; }
-    #gate { min-height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px; text-align:center; }
-    h1 { margin:0; font-size:24px; }
-    button { font:inherit; font-weight:600; padding:12px 20px; border:0; border-radius:12px; background:var(--acc); color:#141414; cursor:pointer; }
-    button:active { transform:scale(.95); }
-    #msg { margin:0; min-height:1.4em; font-size:14px; }
-    #manual { font-size:13px; }
-    #manual input { font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; }
-    #app { position:fixed; inset:0; width:100%; height:100%; border:0; display:none; background:var(--bg); }
+    :root { --bg:#F2F2F2; --card:#fff; --ink:#141414; --mid:#444; --soft:#979797; --line:#D6D6D6; --lime:#E2E800; --grey:#E4E4E4; --red:#D93025; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#141414; --card:#1E1E1E; --ink:#F2F2F2; --mid:#C9C9C9; --line:#444; --grey:#333; } }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 400 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+    #gate { position: fixed; inset: 0; overflow-y: auto; display: flex; align-items: center; justify-content: center;
+            padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); transition: opacity .35s ease, transform .35s ease; }
+    #gate.off { opacity: 0; transform: scale(.98); pointer-events: none; }
+    .card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 28px 24px; text-align: center;
+            animation: rise .45s cubic-bezier(.2,.8,.2,1); }
+    h1 { font: 700 24px/1.2 "Space Grotesk", Inter, system-ui, sans-serif; margin: 0; }
+    .sub { color: var(--mid); margin: 8px 0 20px; }
+    button { font: 600 15px Inter, system-ui, sans-serif; color: #141414; border: 0; border-radius: 16px; background: var(--lime); padding: 12px 20px; cursor: pointer;
+             transition: transform .12s, filter .12s, background .2s, opacity .2s; }
+    button:active:not(:disabled) { transform: scale(.95); filter: brightness(.85); }
+    button:disabled { cursor: default; opacity: .75; }
+    #login { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; }
+    .sp { width: 18px; height: 18px; border: 3px solid rgba(20,20,20,.25); border-top-color: #141414; border-radius: 50%; animation: rot .8s linear infinite; flex: none; }
+    #msg { margin: 14px 0 0; min-height: 1.5em; font-size: 14px; color: var(--mid); transition: opacity .2s; }
+    #msg.err { color: var(--red); }
+    #msg.swap { opacity: 0; }
+    details { margin-top: 16px; font-size: 13px; color: var(--mid); text-align: left; border-top: 1px solid var(--line); padding-top: 12px; }
+    summary { cursor: pointer; text-align: center; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: " ▾"; display: inline-block; transition: transform .2s; }
+    details[open] summary::after { transform: rotate(180deg); }
+    .paste { display: flex; gap: 8px; margin-top: 10px; animation: grow .3s ease; }
+    .paste input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s; }
+    .paste input:focus { border-color: var(--lime); }
+    .paste input.bad { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+    .paste button { padding: 10px 14px; border-radius: 12px; }
+    .shake { animation: sk .4s; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--mid);
+               background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+    #loading.on { opacity: 1; pointer-events: auto; }
+    #loading .sp { width: 32px; height: 32px; border-width: 4px; border-color: var(--line); border-top-color: var(--ink); }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
+    #app.on { opacity: 1; visibility: visible; transition: opacity .4s ease; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+    @keyframes grow { from { opacity: 0; transform: translateY(-4px); } }
+    @keyframes rot { to { transform: rotate(360deg); } }
+    @keyframes sk { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
   <div id="gate">
-    <h1>Math Consultation Booking with Mr Quek</h1>
-    <p>Sign in with your school Google account to continue.</p>
-    <button id="login">Sign in with school account</button>
-    <p id="msg" role="alert"></p>
-    <details id="manual"><summary>Popup not working? Paste your code</summary>
-      <input id="codeIn" placeholder="Paste code"> <button id="useCode">Use code</button>
-    </details>
+    <div class="card">
+      <h1>Math Consultation Booking with Mr Quek</h1>
+      <p class="sub">Sign in with your school Google account to continue.</p>
+      <button id="login" type="button"><span id="loginTxt">Sign in with school account</span></button>
+      <p id="msg" role="status" aria-live="polite"></p>
+      <details id="manual"><summary>Popup not working? Paste your code</summary>
+        <div class="paste"><input id="codeIn" placeholder="Paste code" autocomplete="off" spellcheck="false" aria-label="Sign-in code"><button id="useCode" type="button">Use code</button></div>
+      </details>
+    </div>
   </div>
+  <div id="loading" aria-live="polite"><span class="sp" aria-hidden="true"></span><span>Loading your bookings…</span></div>
   <iframe id="app" title="Consultation booking"></iframe>
 
 <script>
   const APP_URL  = 'https://script.google.com/macros/s/AKfycbxEA8uB4rLP6CRNtGvmq3n4Ea-Sq9R5SYhir-KNm0D8Wr-GU2HYG1fNAawViI_HLSxR/exec';     // deployment A (Anyone)
   const AUTH_URL = 'https://script.google.com/a/macros/moe.edu.sg/s/AKfycbwzXH4e1UL9OhL58v1G_ejsp_RuqtZs8wChqGCz2lOxOOMsjXPm7COQXCt_wgQbNtd2/exec';    // deployment B (Anyone within organisation)
-  const $ = id => document.getElementById(id);
-  const say = t => $('msg').textContent = t || '';
 
+  /* Claim polling. Every poll is one Apps Script run on the owner's account (limit: 30 at once),
+     so polls are spaced out, jittered, never overlap, and slow down when the server is busy. */
+  const POLL = { first: 2000, early: 3000, mid: 4000, late: 6000, hidden: 6000, firstBackoff: 4500, maxBackoff: 12000, timeout: 180000, fetchTimeout: 10000 };
+
+  const $ = id => document.getElementById(id);
+  const S = { phase: 'gate', nonce: null, popup: null, started: 0, timer: null, inFlight: false, lastPoll: 0, backoff: 0, loadTimer: null, hintTimer: null };
+
+  function say(t, err) {
+    const m = $('msg');
+    m.classList.add('swap');
+    setTimeout(() => { m.textContent = t || ''; m.classList.toggle('err', !!err); m.classList.remove('swap'); }, 120);
+  }
+  function setButton(waiting, label) {
+    const b = $('login');
+    b.disabled = false;                                    // stays clickable so a student can reopen the popup
+    b.innerHTML = (waiting ? '<span class="sp" aria-hidden="true"></span>' : '') + '<span id="loginTxt"></span>';
+    $('loginTxt').textContent = label || (waiting ? 'Waiting for sign-in…' : 'Sign in with school account');
+  }
+  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); if (navigator.vibrate) navigator.vibrate(60); }
+
+  /* ---------- session token: <base64url(email|expiryMs)>.<signature> ---------- */
   function expiry(t) {
     try { return Number(atob(String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')).split('|')[1]) || 0; }
     catch (e) { return 0; }
   }
-  function openApp(t) {
-    if (expiry(t) <= Date.now()) { say('That sign-in has expired. Please sign in again.'); return; }
+  const looksLikeToken = t => /^[A-Za-z0-9_\-]+={0,2}\.[A-Za-z0-9_\-]+={0,2}$/.test(String(t || ''));
+
+  /* ---------- polling ---------- */
+  function stopPoll() { clearTimeout(S.timer); clearTimeout(S.hintTimer); S.timer = null; S.nonce = null; S.backoff = 0; }
+  function nextDelay() {
+    const age = Date.now() - S.started;
+    let d = age < 20000 ? POLL.early : age < 60000 ? POLL.mid : POLL.late;
+    if (document.hidden) d = Math.max(d, POLL.hidden);
+    if (S.backoff) d = Math.max(d, S.backoff);
+    return Math.round(d * (0.75 + Math.random() * 0.5));  // ±25% jitter so 100 browsers don't poll in step
+  }
+  function schedule(ms) { clearTimeout(S.timer); if (S.nonce) S.timer = setTimeout(pollOnce, ms); }
+
+  async function pollOnce() {
+    const n = S.nonce;
+    if (!n || S.phase !== 'waiting') return;
+    if (Date.now() - S.started > POLL.timeout) {
+      stopPoll(); S.phase = 'gate'; setButton(false, 'Try again');
+      return say('Sign-in timed out. Please press the button to try again.', true);
+    }
+    if (S.inFlight) return schedule(500);
+    S.inFlight = true; S.lastPoll = Date.now();
+    let busy = false;
+    const ctl = 'AbortController' in window ? new AbortController() : null;
+    const kill = setTimeout(() => ctl && ctl.abort(), POLL.fetchTimeout);
+    try {
+      const res = await fetch(APP_URL + '?mode=claim&n=' + n, { cache: 'no-store', credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+      const text = await res.text();
+      let j = null; try { j = JSON.parse(text); } catch (e) {}
+      if (!res.ok || !j || typeof j !== 'object') busy = true;          // quota page, HTML error page, 429/5xx
+      else if (j.retry) busy = true;
+      else if (j.ok && j.session && n === S.nonce) { S.inFlight = false; clearTimeout(kill); return openApp(j.session, 'claim'); }
+    } catch (e) { busy = true; }                                        // network error, CORS-less error page, timeout
+    finally { S.inFlight = false; clearTimeout(kill); }
+    if (n !== S.nonce) return;                                          // signed in another way, or restarted
+    S.backoff = busy ? Math.min(POLL.maxBackoff, S.backoff ? S.backoff * 1.5 : POLL.firstBackoff) : 0;   // 4.5 s, 6.8 s, 10 s, 12 s
+    schedule(nextDelay());
+  }
+  function pollSoon() {                                                 // student came back to this tab
+    if (S.phase === 'waiting' && S.nonce && !S.inFlight && Date.now() - S.lastPoll > 1000) schedule(150);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollSoon(); });
+  addEventListener('focus', pollSoon);
+
+  /* ---------- open / close the app ---------- */
+  function openApp(t, source) {
+    t = String(t || '').trim();
+    if (!looksLikeToken(t)) { if (source === 'paste') { say('That code does not look right. Copy the whole code from the sign-in window.', true); shake($('codeIn')); $('codeIn').classList.add('bad'); } return false; }
+    if (expiry(t) <= Date.now()) {
+      if (source === 'paste') { shake($('codeIn')); $('codeIn').classList.add('bad'); }
+      say('That sign-in has expired. Please sign in again.', true);
+      if (source === 'resume') try { sessionStorage.removeItem('cbs'); } catch (e) {}
+      return false;
+    }
+    if (S.phase === 'loading' || S.phase === 'app') return true;      // already opening (e.g. postMessage and claim both arrived)
+    stopPoll();
+    try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
+    S.popup = null; S.phase = 'loading';
     try { sessionStorage.setItem('cbs', t); } catch (e) {}
-    $('app').src = APP_URL + '?t=' + encodeURIComponent(t);
-    $('app').style.display = 'block'; $('gate').style.display = 'none';
+    const app = $('app');
+    app.onload = () => { if (S.phase === 'loading') reveal(); };
+    app.src = APP_URL + '?t=' + encodeURIComponent(t);
+    $('gate').classList.add('off'); $('loading').classList.add('on');
+    clearTimeout(S.loadTimer); S.loadTimer = setTimeout(() => { if (S.phase === 'loading') reveal(); }, 20000);
+    return true;
   }
-  function showGate() {
+  function reveal() {
+    clearTimeout(S.loadTimer); S.phase = 'app';
+    $('app').classList.add('on'); $('loading').classList.remove('on');
+    $('gate').style.visibility = 'hidden';
+  }
+  function showGate(text) {
+    stopPoll(); clearTimeout(S.loadTimer);
     try { sessionStorage.removeItem('cbs'); } catch (e) {}
-    $('app').src = 'about:blank'; $('app').style.display = 'none'; $('gate').style.display = 'flex'; say('');
+    S.phase = 'gate';
+    const app = $('app'); app.onload = null; app.classList.remove('on');
+    setTimeout(() => { if (S.phase === 'gate') app.src = 'about:blank'; }, 400);
+    $('loading').classList.remove('on');
+    $('gate').style.visibility = ''; $('gate').classList.remove('off');
+    setButton(false); $('codeIn').value = ''; $('codeIn').classList.remove('bad');
+    say(text || '');
   }
 
-  let poll = null;
+  /* ---------- sign-in button ---------- */
   $('login').onclick = () => {
+    if (S.phase === 'loading' || S.phase === 'app') return;
+    // Pressing again while waiting reopens the same named popup with a new nonce (reloads it if it shows a Google error page).
+    // Must run inside the click, or pop-up blockers stop it.
     const n = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
-    const w = 480, h = 600, l = (screen.width - w) / 2, t = (screen.height - h) / 2;
-    const p = window.open(AUTH_URL + '?mode=auth&n=' + n, 'cbAuth', 'width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
-    if (!p) return say('Please allow pop-ups for this page, then try again.');
-    say('Waiting for you to sign in…');
-    clearInterval(poll);
-    const until = Date.now() + 180000;
-    poll = setInterval(async () => {
-      if (Date.now() > until) { clearInterval(poll); return say('Sign-in timed out. Please try again.'); }
-      try {
-        const r = await (await fetch(APP_URL + '?mode=claim&n=' + n)).json();
-        if (r.ok) { clearInterval(poll); try { p.close(); } catch (e) {} openApp(r.session); }
-      } catch (e) {}
-    }, 1500);
+    const w = 480, h = 600, l = Math.max(0, (screen.width - w) / 2), tp = Math.max(0, (screen.height - h) / 2);
+    const p = window.open(AUTH_URL + '?mode=auth&n=' + n, 'cbAuth', 'width=' + w + ',height=' + h + ',left=' + l + ',top=' + tp);
+    if (!p) { $('manual').open = true; return say('Please allow pop-ups for this page, then try again. Or paste a code below.', true); }
+    stopPoll();
+    Object.assign(S, { phase: 'waiting', nonce: n, popup: p, started: Date.now(), backoff: 0 });
+    setButton(true); say('Finish signing in in the new window.');
+    clearTimeout(S.hintTimer);
+    S.hintTimer = setTimeout(() => { if (S.phase === 'waiting' && S.nonce === n) say('If the sign-in window shows an error, press the button again.'); }, 10000);
+    schedule(POLL.first);
   };
-  $('useCode').onclick = () => openApp($('codeIn').value.trim());
+  $('useCode').onclick = () => openApp($('codeIn').value, 'paste');
+  $('codeIn').oninput = () => $('codeIn').classList.remove('bad');
+  $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('useCode').click(); };
 
+  /* ---------- messages from the popup and from the app ---------- */
   addEventListener('message', e => {
-    if (!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
+    if (!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin) || !e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'ORG_AUTH_SUCCESS' && e.data.session) {
       try { e.source.postMessage({ type: 'ORG_AUTH_ACK' }, e.origin); } catch (x) {}
-      openApp(e.data.session);
-    } else if (e.data.type === 'switch-account') showGate();    // sent by the app
+      openApp(e.data.session, 'message');
+    } else if (e.data.type === 'switch-account') {
+      if (S.phase === 'app' || S.phase === 'loading') showGate();     // sent by the app on AUTH or "Sign in with another email"
+    } else if (e.data.type === 'session-renew' && e.data.session && looksLikeToken(e.data.session) && (S.phase === 'app' || S.phase === 'loading')) {
+      if (expiry(e.data.session) > Date.now()) try { sessionStorage.setItem('cbs', e.data.session); } catch (x) {}   // optional: app may send its renewed session
+    }
   });
 
-  try { const s = sessionStorage.getItem('cbs'); if (s && expiry(s) > Date.now()) openApp(s); } catch (e) {}   // survive refresh
+  /* ---------- resume after a refresh ---------- */
+  try { const s = sessionStorage.getItem('cbs'); if (s) openApp(s, 'resume'); } catch (e) {}
 </script>
 </body>
 </html>
