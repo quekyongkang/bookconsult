@@ -61,6 +61,16 @@
     #again[hidden] { display: none; }
     .shake { animation: sk .4s 2; }
     @media (min-width: 700px) { h1 { font-size: 34px; } .card { padding: 24px; } }
+    /* Phones: every font 1px larger (round 5), matching CSS_Mobile.html. */
+    @media (max-width: 699.98px) {
+      html, body { font-size: 16px; }
+      h1 { font-size: 25px; margin: -4.4px 0; }
+      h2 { font-size: 19px; }
+      .lab > span { font-size: 15px; }
+      #login { font-size: 17px; }
+      #msg { font-size: 15px; }
+      #again { font-size: 14px; }
+    }
 
     /* The app frame stays invisible until the app says it has drawn its first screen, then crossfades in. */
     #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; visibility: hidden; pointer-events: none;
