@@ -171,6 +171,56 @@
   }
   const looksLikeToken = t => /^[A-Za-z0-9_\-]+={0,2}\.[A-Za-z0-9_\-]+={0,2}$/.test(String(t || ''));
 
+  /* ---------- Back button (round 9) ----------
+     The app tells this page which steps it is showing (screen 2, 3, 4, the details overlay, its boxes). This page keeps
+     one browser history entry per step above its own entry, so Back, the iPhone swipe and Android back land on a step.
+     On Back it tells the app how many steps are left, and the app goes back the same way its back arrows do.
+     Entries are only added straight after a tap, because browsers skip entries a page adds without one. */
+  const LOAD = Math.random().toString(36).slice(2, 10);                 // marks this page load's entries
+  const NAV = { depth: 0, names: [], pending: false, to: 0, want: null, app: null, busy: false, leaving: false };
+  const stamp = (d, s) => ({ cb: LOAD, d: d, s: s || '' });
+  const cleanUrl = () => location.pathname + location.search;
+  function navApply(steps) {
+    if (NAV.pending) { NAV.want = steps; return; }
+    let k = 0; while (k < NAV.depth && k < steps.length && NAV.names[k] === steps[k]) k++;
+    if (steps.length === NAV.depth && k === NAV.depth - 1) { NAV.names[k] = steps[k]; history.replaceState(stamp(NAV.depth, steps[k]), '', cleanUrl() + '#' + steps[k]); return; }
+    if (k < NAV.depth) { NAV.pending = true; NAV.to = k; NAV.want = steps; history.go(k - NAV.depth); return; }
+    for (let i = NAV.depth; i < steps.length; i++) history.pushState(stamp(i + 1, steps[i]), '', cleanUrl() + '#' + steps[i]);
+    NAV.names = steps.slice(); NAV.depth = steps.length;
+  }
+  addEventListener('popstate', e => {
+    const s = e.state;
+    if (s && s.cb && s.cb !== LOAD && s.d > 0) { history.go(-(s.d + 1)); return; }   // an entry from before a refresh: as Back from the first page
+    if (!s || s.cb !== LOAD) return;
+    const was = NAV.depth; NAV.depth = s.d; NAV.names = NAV.names.slice(0, s.d);
+    if (NAV.pending) {
+      NAV.pending = false; const w = NAV.want; NAV.want = null;
+      if (s.d === NAV.to) { if (w) navApply(w); return; }
+    }
+    if (s.d > was) { NAV.pending = true; NAV.to = was; NAV.want = null; history.go(was - s.d); return; }   // Forward is not used inside the app
+    if (S.phase === 'waiting') { cancelSignIn(); return; }              // Back while signing in = "Sign in with another email"
+    if (S.phase === 'app' || S.phase === 'loading') { try { if (NAV.app) NAV.app.postMessage({ type: 'nav-pop', d: s.d }, NAV.origin); } catch (x) {} }
+  });
+  /* Leave the booking page: back to the page before it (also past any entries the app keeps in its own frame). */
+  function navLeave(extra) { NAV.leaving = true; history.go(-(NAV.depth + (extra || 0) + 1)); setTimeout(() => { NAV.leaving = false; }, 1500); }
+  /* While a booking is being sent, closing or refreshing the tab asks first (the browser's own words). */
+  addEventListener('beforeunload', e => { if (NAV.busy && !NAV.leaving && S.phase === 'app') { e.preventDefault(); e.returnValue = ''; } });
+  /* A message counts as the app's only if it comes from inside our own #app frame. */
+  function fromApp(e) {
+    const top = $('app').contentWindow; let w = e.source;
+    for (let i = 0; i < 4 && w; i++) { if (w === top) return true; if (w === w.parent) break; w = w.parent; }
+    return false;
+  }
+  /* Opened from Back or Forward on an entry from an earlier load (after a refresh): the app starts again on its first page,
+     so this counts as Back from the first page and leaves. Otherwise this load starts with one clean entry. */
+  (function () {
+    let nt = ''; try { nt = (performance.getEntriesByType('navigation')[0] || {}).type || ''; } catch (e) {}
+    const s0 = history.state;
+    NAV.stale = !!(s0 && s0.cb && s0.d > 0 && nt === 'back_forward');
+    history.replaceState(stamp(0, ''), '', cleanUrl());
+    if (NAV.stale) history.go(-(s0.d + 1));
+  })();
+
   /* ---------- polling ---------- */
   function stopPoll() { clearTimeout(S.timer); clearTimeout(S.hintTimer); S.timer = null; S.nonce = null; S.backoff = 0; }
   function nextDelay() {
@@ -186,7 +236,7 @@
     const n = S.nonce;
     if (!n || S.phase !== 'waiting') return;
     if (Date.now() - S.started > POLL.timeout) {
-      stopPoll(); S.phase = 'gate'; busy(false);
+      stopPoll(); S.phase = 'gate'; busy(false); navApply([]);
       say('Sign-in timed out. Please press the button to try again.', true);
       return shake($('card'));
     }
@@ -227,6 +277,7 @@
     stopPoll();
     try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
     S.popup = null; S.phase = 'loading';
+    navApply([]);                                                       // round 9: the sign-in entry goes; the app adds its own
     busy(true); say('');
     try { sessionStorage.setItem('cbs', t); } catch (e) {}
     S.token = t; armExpiry();
@@ -265,9 +316,11 @@
     stopPoll(); clearTimeout(S.loadTimer); clearTimeout(S.readyTimer); clearTimeout(S.expTimer); clearTimeout(S.dropTimer); S.token = null;
     try { sessionStorage.removeItem('cbs'); } catch (e) {}
     S.phase = 'gate'; busy(false);
+    NAV.busy = false; NAV.app = null; navApply([]);                     // round 9: Back from the sign-in page leaves
     $('gate').style.visibility = '';
     const app = $('app'); app.onload = null; app.classList.remove('on');
-    setTimeout(() => { if (S.phase === 'gate') app.src = 'about:blank'; }, 300);
+    // round 9: a new, empty frame. Setting src to about:blank added history entries that made Back seem to do nothing.
+    setTimeout(() => { if (S.phase === 'gate' && $('app') === app) { const f = app.cloneNode(false); f.removeAttribute('src'); app.replaceWith(f); } }, 300);
     say(text || '', !!text);
   }
 
@@ -286,6 +339,7 @@
     }
     stopPoll();
     Object.assign(S, { phase: 'waiting', nonce: n, popup: p, started: Date.now(), backoff: 0 });
+    navApply(['signin']);                                               // round 9: Back while signing in cancels it
     busy(true); say('');
     S.hintTimer = setTimeout(() => {
       if (S.phase === 'waiting' && S.nonce === n) say('If the sign-in window shows an error or was closed, open it again.', false, true);
@@ -295,11 +349,14 @@
   $('login').onclick = startSignIn;
   $('again').onclick = startSignIn;
   /* "Sign in with another email" while signing in: cancel what is under way and go back to the Google button. */
+  function cancelSignIn() {
+    try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
+    stopPoll(); S.popup = null; S.phase = 'gate'; busy(false); say('');
+    navApply([]);
+  }
   $('switch').onclick = () => {
-    if (S.phase === 'waiting') {
-      try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
-      stopPoll(); S.popup = null; S.phase = 'gate'; busy(false); say('');
-    } else if (S.phase === 'loading') showGate('');
+    if (S.phase === 'waiting') cancelSignIn();
+    else if (S.phase === 'loading') showGate('');
   };
   $('go1').onclick = e => e.preventDefault();        // Continue stays grey and does nothing until the app has signed you in
 
@@ -310,8 +367,17 @@
     if (type === 'ORG_AUTH_SUCCESS' && e.data.session) {
       try { e.source.postMessage({ type: 'ORG_AUTH_ACK' }, e.origin); } catch (x) {}
       openApp(e.data.session, 'message');
+    } else if (!fromApp(e)) {
+      return;                                                           // round 9: everything below must come from our own app frame
     } else if (type === 'app-ready') {
+      NAV.app = e.source; NAV.origin = e.origin;
       reveal();                                                         // the app has painted the same frame: crossfade
+    } else if (type === 'nav') {                                        // round 9: Back button (the app's Page_Nav)
+      NAV.app = e.source; NAV.origin = e.origin;
+      if (S.phase !== 'app' && S.phase !== 'loading') return;
+      if (typeof e.data.busy === 'boolean') NAV.busy = e.data.busy;
+      if (Array.isArray(e.data.steps)) navApply(e.data.steps.slice(0, 8).map(x => String(x).replace(/[^a-z-]/g, '').slice(0, 20)));
+      if (typeof e.data.leave === 'number') navLeave(Math.max(0, Math.min(20, e.data.leave | 0)));
     } else if (type === 'switch-account') {
       if (S.phase === 'app' || S.phase === 'loading')                   // AUTH, the end of its timer, or "Sign in with another email"
         showGate(e.data.reason === 'expired' || expired() ? 'Your sign-in has expired. Please sign in again.' : '');
@@ -319,7 +385,7 @@
   });
 
   /* ---------- resume after a refresh ---------- */
-  try { const s = sessionStorage.getItem('cbs'); if (s) openApp(s, 'resume'); else busy(false); } catch (e) { busy(false); }
+  try { const s = sessionStorage.getItem('cbs'); if (s && !NAV.stale) openApp(s, 'resume'); else busy(false); } catch (e) { busy(false); }
 </script>
 </body>
 </html>
