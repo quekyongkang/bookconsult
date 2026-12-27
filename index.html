@@ -6,88 +6,123 @@
   <meta name="color-scheme" content="light dark">
   <title>Math Consultation Booking</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    /* Before first paint: a refresh with a live session goes straight to the loading look (no flash of the button). */
+    try { const s = sessionStorage.getItem('cbs'); if (s) document.documentElement.classList.add('busy'); } catch (e) {}
+  </script>
   <style>
-    :root { --bg:#F2F2F2; --card:#fff; --ink:#141414; --mid:#444; --soft:#979797; --line:#D6D6D6; --lime:#E2E800; --grey:#E4E4E4; --red:#D93025; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#141414; --card:#1E1E1E; --ink:#F2F2F2; --mid:#C9C9C9; --line:#444; --grey:#333; } }
+    /* Class names follow round4/CONTRACT.md ("Loading hand-off"): main > .topbar > h1.title, .card > h2.sec > .field > .flab + .whobox.sk.
+       Same frame as the app's first screen and the sign-in popup (mockup "One loading look"). */
+    /* Colours and sizes from round4/SHARED-STYLE.md. */
+    :root { --bg:#F2F2F2; --card:#FFFFFF; --ink:#141414; --mid:#444444; --soft:#767676; --line:#D6D6D6; --field:#767676; --fill:#F2F2F2; --lime:#E2E800; --red:#C62828;
+            --sk2:#E4E4E4; --gbtn:#FFFFFF; --hover:#EDEDED; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#141414; --card:#1E1E1E; --ink:#F2F2F2; --mid:#C9C9C9; --soft:#9A9A9A; --line:#3D3D3D; --field:#8A8A8A; --fill:#262626; --red:#EF5350;
+              --sk2:#333333; --gbtn:#FFFFFF; --hover:#2A2A2A; }
+    }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 400 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
-    #gate { position: fixed; inset: 0; overflow-y: auto; display: flex; align-items: center; justify-content: center;
-            padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); transition: opacity .35s ease, transform .35s ease; }
-    #gate.off { opacity: 0; transform: scale(.98); pointer-events: none; }
-    .card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 28px 24px; text-align: center;
-            animation: rise .45s cubic-bezier(.2,.8,.2,1); }
-    h1 { font: 700 24px/1.2 "Space Grotesk", Inter, system-ui, sans-serif; margin: 0; }
-    .sub { color: var(--mid); margin: 8px 0 20px; }
-    button { font: 600 15px Inter, system-ui, sans-serif; color: #141414; border: 0; border-radius: 16px; background: var(--lime); padding: 12px 20px; cursor: pointer;
-             transition: transform .12s, filter .12s, background .2s, opacity .2s; }
-    button:active:not(:disabled) { transform: scale(.95); filter: brightness(.85); }
-    button:disabled { cursor: default; opacity: .75; }
-    #login { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; }
-    .sp { width: 18px; height: 18px; border: 3px solid rgba(20,20,20,.25); border-top-color: #141414; border-radius: 50%; animation: rot .8s linear infinite; flex: none; }
-    #msg { margin: 14px 0 0; min-height: 1.5em; font-size: 14px; color: var(--mid); transition: opacity .2s; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 400 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+    main { max-width: 800px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+           display: flex; flex-direction: column; gap: 16px; animation: rise .45s cubic-bezier(.2,.8,.2,1); }
+    .topbar { position: relative; }
+    h1 { margin: -4.2px 0; font: 700 24px/1.55 "Space Grotesk", Inter, system-ui, sans-serif; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    h2 { margin: 0 0 -6px; font: 700 18px/1.2 "Space Grotesk", Inter, system-ui, sans-serif; }
+
+    /* The details slot: either the Google button, or label + shimmering box. Both are 48 px tall, so the card never jumps. */
+    .slot { display: grid; }
+    .slot > * { grid-area: 1 / 1; transition: opacity .25s ease, transform .25s ease, visibility 0s; }
+    .lab { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease, margin .3s ease; }
+    .lab > span { overflow: hidden; font-size: 14px; font-weight: 600; }
+    html.busy .lab { grid-template-rows: 1fr; margin-bottom: 6px; }
+    #login { height: 48px; width: 100%; border-radius: 10px; border: 1px solid var(--field); background: var(--gbtn); color: #141414;
+             display: flex; align-items: center; justify-content: center; gap: 12px; font: 600 16px Inter, system-ui, sans-serif; cursor: pointer;
+             transition: transform .12s, filter .12s, opacity .25s ease, visibility 0s; }
+    #login:hover { filter: brightness(.97); }
+    #login:active { transform: scale(.97); filter: brightness(.9); }
+    #login:focus-visible, #again:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    #login svg { flex: none; }
+    .sk { height: 48px; border-radius: 10px; background: linear-gradient(90deg, var(--fill) 0%, var(--sk2) 50%, var(--fill) 100%); background-size: 200% 100%;
+          animation: shim 1.3s linear infinite; }
+    html:not(.busy) .sk, html.busy #login { opacity: 0; visibility: hidden; transform: scale(.98); transition: opacity .25s ease, transform .25s ease, visibility 0s .25s; }
+
+    /* Messages and the "open again" link sit inside the card, under the slot, and only take space when shown. */
+    .more { display: grid; grid-template-rows: 0fr; margin-top: -16px; transition: grid-template-rows .3s ease, margin .3s ease; }
+    .more.on { grid-template-rows: 1fr; margin-top: 0; }
+    .more > div { overflow: hidden; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+    #msg { margin: 0; font-size: 14px; color: var(--mid); transition: opacity .15s; }
     #msg.err { color: var(--red); }
     #msg.swap { opacity: 0; }
-    details { margin-top: 16px; font-size: 13px; color: var(--mid); text-align: left; border-top: 1px solid var(--line); padding-top: 12px; }
-    summary { cursor: pointer; text-align: center; list-style: none; }
-    summary::-webkit-details-marker { display: none; }
-    summary::after { content: " ▾"; display: inline-block; transition: transform .2s; }
-    details[open] summary::after { transform: rotate(180deg); }
-    .paste { display: flex; gap: 8px; margin-top: 10px; animation: grow .3s ease; }
-    .paste input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s; }
-    .paste input:focus { border-color: var(--lime); }
-    .paste input.bad { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
-    .paste button { padding: 10px 14px; border-radius: 12px; }
-    .shake { animation: sk .4s; }
-    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--mid);
-               background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
-    #loading.on { opacity: 1; pointer-events: auto; }
-    #loading .sp { width: 32px; height: 32px; border-width: 4px; border-color: var(--line); border-top-color: var(--ink); }
-    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
-    #app.on { opacity: 1; visibility: visible; transition: opacity .4s ease; }
-    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-    @keyframes grow { from { opacity: 0; transform: translateY(-4px); } }
-    @keyframes rot { to { transform: rotate(360deg); } }
-    @keyframes sk { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    #again { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: 600 13px Inter, system-ui, sans-serif; cursor: pointer;
+             transition: transform .12s, filter .12s; }
+    #again:hover { background: var(--hover); }
+    #again:active { transform: scale(.95); filter: brightness(.9); }
+    #again[hidden] { display: none; }
+    .shake { animation: sk .4s 2; }
+    @media (min-width: 700px) { h1 { font-size: 34px; } .card { padding: 24px; } }
+
+    /* The app frame stays invisible until the app says it has drawn its first screen, then crossfades in. */
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; visibility: hidden; pointer-events: none;
+           transition: opacity .25s ease, visibility 0s .25s; }
+    #app.on { opacity: 1; visibility: visible; pointer-events: auto; background: var(--bg); transition: opacity .25s ease; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    @keyframes sk { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
-  <div id="gate">
-    <div class="card">
-      <h1>Math Consultation Booking with Mr Quek</h1>
-      <p class="sub">Sign in with your school Google account to continue.</p>
-      <button id="login" type="button"><span id="loginTxt">Sign in with school account</span></button>
-      <p id="msg" role="status" aria-live="polite"></p>
-      <details id="manual"><summary>Popup not working? Paste your code</summary>
-        <div class="paste"><input id="codeIn" placeholder="Paste code" autocomplete="off" spellcheck="false" aria-label="Sign-in code"><button id="useCode" type="button">Use code</button></div>
-      </details>
-    </div>
-  </div>
-  <div id="loading" aria-live="polite"><span class="sp" aria-hidden="true"></span><span>Loading your bookings…</span></div>
+  <main id="gate">
+    <div class="topbar"><h1 class="title">Math Consultation Booking<br><span class="tline">with <span class="tname">Mr Quek</span></span></h1></div>
+    <section class="card" id="card" aria-labelledby="dh">
+      <h2 class="sec" id="dh">Your Details</h2>
+      <div class="field">
+        <div class="lab"><span class="flab" id="labTxt">Signing you in…</span></div>
+        <div class="slot">
+          <button id="login" type="button">
+            <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+            <span id="loginTxt">Sign in with @students.edu.sg</span>
+          </button>
+          <div class="whobox sk" id="sk" role="progressbar" aria-label="Signing you in" aria-busy="true"></div>
+        </div>
+      </div>
+      <div class="more" id="more"><div>
+        <p id="msg" role="status" aria-live="polite"></p>
+        <button id="again" type="button" hidden>Open the sign-in window again</button>
+      </div></div>
+    </section>
+  </main>
   <iframe id="app" title="Consultation booking"></iframe>
 
 <script>
   const APP_URL  = 'https://script.google.com/macros/s/AKfycbwpXCxLxt50quUaYh2s4gbHEIcCCpF_aOaOqtOoZ8KOgo7mNlCvp1CL6OKsPmx-Ff0q/exec';     // deployment A (Anyone)
-  const AUTH_URL = 'https://script.google.com/a/macros/moe.edu.sg/s/AKfycbyoofgqSQCzS1UN4K1k1g3kb2fj0ZrRASGpX9r0DtmvXsCJxvO2HDTfOmxxWbLvdFxf/exec';    // deployment B (Anyone within organisation)
+  const AUTH_URL = 'https://script.google.com/a/macros/moe.edu.sg/s/AKfycbyoofgqSQCzS1UN4K1k1g3kb2fj0ZrRASGpX9r0DtmvXsCJxvO2HDTfOmxxWbLvdFxf/exec';    // deployment B (Anyone within organisation), new 26 Dec
+  const STUDENT_DOMAIN = 'students.edu.sg';     // only the button text; the server's Config.StudentDomain decides who is let in
 
   /* Claim polling. Every poll is one Apps Script run on the owner's account (limit: 30 at once),
      so polls are spaced out, jittered, never overlap, and slow down when the server is busy. */
   const POLL = { first: 2000, early: 3000, mid: 4000, late: 6000, hidden: 6000, firstBackoff: 4500, maxBackoff: 12000, timeout: 180000, fetchTimeout: 10000 };
+  const READY = { afterLoad: 8000, hardCap: 20000 };   // reveal the app even if it never sends app-ready
+  const GRACE = 150000;                                // sessions are never renewed; backstop = expiry + 2.5 min confirm grace
 
   const $ = id => document.getElementById(id);
-  const S = { phase: 'gate', nonce: null, popup: null, started: 0, timer: null, inFlight: false, lastPoll: 0, backoff: 0, loadTimer: null, hintTimer: null };
+  const root = document.documentElement;
+  const S = { phase: 'gate', nonce: null, popup: null, started: 0, timer: null, inFlight: false, lastPoll: 0, backoff: 0,
+              loadTimer: null, readyTimer: null, hintTimer: null, token: null, expTimer: null, dropTimer: null };
+  $('loginTxt').textContent = 'Sign in with @' + STUDENT_DOMAIN;
 
-  function say(t, err) {
-    const m = $('msg');
+  /* ---------- look ---------- */
+  function busy(on) { root.classList.toggle('busy', !!on); }
+  function say(t, err, again) {
+    const m = $('msg'), more = $('more');
     m.classList.add('swap');
-    setTimeout(() => { m.textContent = t || ''; m.classList.toggle('err', !!err); m.classList.remove('swap'); }, 120);
-  }
-  function setButton(waiting, label) {
-    const b = $('login');
-    b.disabled = false;                                    // stays clickable so a student can reopen the popup
-    b.innerHTML = (waiting ? '<span class="sp" aria-hidden="true"></span>' : '') + '<span id="loginTxt"></span>';
-    $('loginTxt').textContent = label || (waiting ? 'Waiting for sign-in…' : 'Sign in with school account');
+    setTimeout(() => {
+      m.textContent = t || ''; m.classList.toggle('err', !!err); m.classList.remove('swap');
+      $('again').hidden = !again;
+      more.classList.toggle('on', !!(t || again));
+    }, 120);
   }
   function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); if (navigator.vibrate) navigator.vibrate(60); }
 
@@ -113,64 +148,67 @@
     const n = S.nonce;
     if (!n || S.phase !== 'waiting') return;
     if (Date.now() - S.started > POLL.timeout) {
-      stopPoll(); S.phase = 'gate'; setButton(false, 'Try again');
-      return say('Sign-in timed out. Please press the button to try again.', true);
+      stopPoll(); S.phase = 'gate'; busy(false);
+      say('Sign-in timed out. Please press the button to try again.', true);
+      return shake($('card'));
     }
     if (S.inFlight) return schedule(500);
     S.inFlight = true; S.lastPoll = Date.now();
-    let busy = false;
+    let bad = false;
     const ctl = 'AbortController' in window ? new AbortController() : null;
     const kill = setTimeout(() => ctl && ctl.abort(), POLL.fetchTimeout);
     try {
       const res = await fetch(APP_URL + '?mode=claim&n=' + n, { cache: 'no-store', credentials: 'omit', signal: ctl ? ctl.signal : undefined });
       const text = await res.text();
       let j = null; try { j = JSON.parse(text); } catch (e) {}
-      if (!res.ok || !j || typeof j !== 'object') busy = true;          // quota page, HTML error page, 429/5xx
-      else if (j.retry) busy = true;
+      if (!res.ok || !j || typeof j !== 'object') bad = true;           // quota page, HTML error page, 429/5xx
+      else if (j.retry) bad = true;
       else if (j.ok && j.session && n === S.nonce) { S.inFlight = false; clearTimeout(kill); return openApp(j.session, 'claim'); }
-    } catch (e) { busy = true; }                                        // network error, CORS-less error page, timeout
+    } catch (e) { bad = true; }                                         // network error, CORS-less error page, timeout
     finally { S.inFlight = false; clearTimeout(kill); }
     if (n !== S.nonce) return;                                          // signed in another way, or restarted
-    S.backoff = busy ? Math.min(POLL.maxBackoff, S.backoff ? S.backoff * 1.5 : POLL.firstBackoff) : 0;   // 4.5 s, 6.8 s, 10 s, 12 s
+    S.backoff = bad ? Math.min(POLL.maxBackoff, S.backoff ? S.backoff * 1.5 : POLL.firstBackoff) : 0;   // 4.5 s, 6.8 s, 10 s, 12 s
     schedule(nextDelay());
   }
-  function pollSoon() {                                                 // student came back to this tab
+  function pollSoon() {                                                 // student came back to this tab (the popup tab closed itself)
     if (S.phase === 'waiting' && S.nonce && !S.inFlight && Date.now() - S.lastPoll > 1000) schedule(150);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollSoon(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollSoon(); checkExpiry(); } });
   addEventListener('focus', pollSoon);
 
-  /* ---------- open / close the app ---------- */
+  /* ---------- open the app behind the loading look, reveal it when it is ready ---------- */
   function openApp(t, source) {
     t = String(t || '').trim();
-    if (!looksLikeToken(t)) { if (source === 'paste') { say('That code does not look right. Copy the whole code from the sign-in window.', true); shake($('codeIn')); $('codeIn').classList.add('bad'); } return false; }
-    if (expiry(t) <= Date.now()) {
-      if (source === 'paste') { shake($('codeIn')); $('codeIn').classList.add('bad'); }
-      say('That sign-in has expired. Please sign in again.', true);
-      if (source === 'resume') try { sessionStorage.removeItem('cbs'); } catch (e) {}
+    if (!looksLikeToken(t) || expiry(t) <= Date.now()) {
+      try { sessionStorage.removeItem('cbs'); } catch (e) {}
+      if (source === 'resume') { busy(false); return false; }           // stale refresh: just show the button
+      busy(false); say('That sign-in has expired. Please sign in again.', true);
       return false;
     }
-    if (S.phase === 'loading' || S.phase === 'app') return true;      // already opening (e.g. postMessage and claim both arrived)
+    if (S.phase === 'loading' || S.phase === 'app') return true;      // already opening (postMessage and claim both arrived)
     stopPoll();
     try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
     S.popup = null; S.phase = 'loading';
+    busy(true); say('');
     try { sessionStorage.setItem('cbs', t); } catch (e) {}
     S.token = t; armExpiry();
     const app = $('app');
-    app.onload = () => { if (S.phase === 'loading') reveal(); };
+    app.onload = () => {
+      if (S.phase !== 'loading') return;
+      clearTimeout(S.readyTimer); S.readyTimer = setTimeout(reveal, READY.afterLoad);
+    };
     app.src = APP_URL + '?t=' + encodeURIComponent(t);
-    $('gate').classList.add('off'); $('loading').classList.add('on');
-    clearTimeout(S.loadTimer); S.loadTimer = setTimeout(() => { if (S.phase === 'loading') reveal(); }, 20000);
+    clearTimeout(S.loadTimer); S.loadTimer = setTimeout(reveal, READY.hardCap);
     return true;
   }
   function reveal() {
-    clearTimeout(S.loadTimer); S.phase = 'app';
-    $('app').classList.add('on'); $('loading').classList.remove('on');
-    $('gate').style.visibility = 'hidden';
+    if (S.phase !== 'loading') return;
+    clearTimeout(S.loadTimer); clearTimeout(S.readyTimer); S.phase = 'app';
+    $('app').classList.add('on');
+    setTimeout(() => { if (S.phase === 'app') $('gate').style.visibility = 'hidden'; }, 300);
   }
-  /* Sessions are fixed at sign-in and never renewed. The app returns to this gate when its timer reaches zero;
-     this is a backstop (sleeping tab, frozen app) that keeps nothing past expiry plus the 2-minute confirm grace. */
-  const GRACE = 150000;
+
+  /* ---------- session expiry backstop (the app normally sends switch-account itself) ---------- */
   function expired() { return !S.token || expiry(S.token) <= Date.now(); }
   function armExpiry() {
     clearTimeout(S.expTimer); clearTimeout(S.dropTimer);
@@ -185,53 +223,57 @@
     if (exp <= Date.now()) try { sessionStorage.removeItem('cbs'); } catch (e) {}
     if ((S.phase === 'app' || S.phase === 'loading') && exp + GRACE <= Date.now()) showGate('Your sign-in has expired. Please sign in again.');
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkExpiry(); });
   function showGate(text) {
-    stopPoll(); clearTimeout(S.loadTimer); clearTimeout(S.expTimer); clearTimeout(S.dropTimer); S.token = null;
+    stopPoll(); clearTimeout(S.loadTimer); clearTimeout(S.readyTimer); clearTimeout(S.expTimer); clearTimeout(S.dropTimer); S.token = null;
     try { sessionStorage.removeItem('cbs'); } catch (e) {}
-    S.phase = 'gate';
+    S.phase = 'gate'; busy(false);
+    $('gate').style.visibility = '';
     const app = $('app'); app.onload = null; app.classList.remove('on');
-    setTimeout(() => { if (S.phase === 'gate') app.src = 'about:blank'; }, 400);
-    $('loading').classList.remove('on');
-    $('gate').style.visibility = ''; $('gate').classList.remove('off');
-    setButton(false); $('codeIn').value = ''; $('codeIn').classList.remove('bad');
-    say(text || '');
+    setTimeout(() => { if (S.phase === 'gate') app.src = 'about:blank'; }, 300);
+    say(text || '', !!text);
   }
 
   /* ---------- sign-in button ---------- */
-  $('login').onclick = () => {
+  function startSignIn() {
     if (S.phase === 'loading' || S.phase === 'app') return;
-    // Pressing again while waiting reopens the same named popup with a new nonce (reloads it if it shows a Google error page).
-    // Must run inside the click, or pop-up blockers stop it.
+    // Must run inside the click, or pop-up blockers stop it. Pressing again reuses the same named window with a new nonce,
+    // which reloads it if it is showing a Google error page.
     const n = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
     const w = 480, h = 600, l = Math.max(0, (screen.width - w) / 2), tp = Math.max(0, (screen.height - h) / 2);
     const p = window.open(AUTH_URL + '?mode=auth&n=' + n, 'cbAuth', 'width=' + w + ',height=' + h + ',left=' + l + ',top=' + tp);
-    if (!p) { $('manual').open = true; return say('Please allow pop-ups for this page, then try again. Or paste a code below.', true); }
+    if (!p) {
+      stopPoll(); S.phase = 'gate'; busy(false);
+      say('Your browser blocked the sign-in window. Please allow pop-ups for this page, then press the button again.', true);
+      return shake($('card'));
+    }
     stopPoll();
     Object.assign(S, { phase: 'waiting', nonce: n, popup: p, started: Date.now(), backoff: 0 });
-    setButton(true); say('Finish signing in in the new window.');
-    clearTimeout(S.hintTimer);
-    S.hintTimer = setTimeout(() => { if (S.phase === 'waiting' && S.nonce === n) say('If the sign-in window shows an error, press the button again.'); }, 10000);
+    busy(true); say('');
+    S.hintTimer = setTimeout(() => {
+      if (S.phase === 'waiting' && S.nonce === n) say('If the sign-in window shows an error or was closed, open it again.', false, true);
+    }, 10000);
     schedule(POLL.first);
-  };
-  $('useCode').onclick = () => openApp($('codeIn').value, 'paste');
-  $('codeIn').oninput = () => $('codeIn').classList.remove('bad');
-  $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('useCode').click(); };
+  }
+  $('login').onclick = startSignIn;
+  $('again').onclick = startSignIn;
 
   /* ---------- messages from the popup and from the app ---------- */
   addEventListener('message', e => {
     if (!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin) || !e.data || typeof e.data !== 'object') return;
-    if (e.data.type === 'ORG_AUTH_SUCCESS' && e.data.session) {
+    const type = e.data.type;
+    if (type === 'ORG_AUTH_SUCCESS' && e.data.session) {
       try { e.source.postMessage({ type: 'ORG_AUTH_ACK' }, e.origin); } catch (x) {}
       openApp(e.data.session, 'message');
-    } else if (e.data.type === 'switch-account') {
-      if (S.phase === 'app' || S.phase === 'loading')                 // sent by the app on AUTH, at the end of its timer, or "Sign in with another email"
+    } else if (type === 'app-ready') {
+      reveal();                                                         // the app has painted the same frame: crossfade
+    } else if (type === 'switch-account') {
+      if (S.phase === 'app' || S.phase === 'loading')                   // AUTH, the end of its timer, or "Sign in with another email"
         showGate(e.data.reason === 'expired' || expired() ? 'Your sign-in has expired. Please sign in again.' : '');
-    }                                                                 // session-renew is ignored: sessions are never extended
+    }                                                                   // session-renew is ignored: sessions are never extended
   });
 
   /* ---------- resume after a refresh ---------- */
-  try { const s = sessionStorage.getItem('cbs'); if (s) openApp(s, 'resume'); } catch (e) {}
+  try { const s = sessionStorage.getItem('cbs'); if (s) openApp(s, 'resume'); else busy(false); } catch (e) { busy(false); }
 </script>
 </body>
 </html>
