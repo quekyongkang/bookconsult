@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Math Consultation Booking</title>
+  <!-- Icon: drawn here for the browser tab; apple-touch-icon.png (next to this file) is the phone home-screen picture. -->
+  <link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='5' y='13' width='90' height='83' rx='16' fill='%23fff' stroke='%231F3B73' stroke-width='6'/%3E%3Cpath d='M5 42V29a16 16 0 0 1 16-16h58a16 16 0 0 1 16 16v13Z' fill='%23E5484D' stroke='%231F3B73' stroke-width='6' stroke-linejoin='round'/%3E%3Crect x='24' y='2' width='11' height='24' rx='5.5' fill='%231F3B73'/%3E%3Crect x='65' y='2' width='11' height='24' rx='5.5' fill='%231F3B73'/%3E%3Cpath transform='translate(23.03 87.46) scale(0.08016)' d='M259 -360L208 -360Q162 -360 137 -302L109 -302Q139 -400 176 -431Q213 -462 312 -462Q358 -462 451 -457Q544 -452 591 -452Q635 -452 646 -486L673 -486Q648 -360 533 -360Q529 -345 512 -286Q495 -227 480 -175Q465 -123 465 -123Q453 -79 453 -73Q453 -44 484 -44Q496 -44 508 -52Q520 -60 527 -69Q535 -78 543 -95Q551 -112 554 -120Q557 -128 562 -144L588 -133Q541 13 416 13Q366 13 349 -3Q332 -19 332 -57Q332 -89 341 -124Q400 -316 411 -360L293 -360L221 -121Q213 -95 204 -76Q196 -58 180 -36Q164 -14 137 -2Q110 10 74 10Q44 10 22 -9Q0 -29 0 -51Q0 -77 13 -90Q27 -104 47 -104Q74 -104 93 -78Q93 -77 95 -74Q98 -71 98 -70Q99 -69 101 -66Q104 -64 105 -63Q106 -62 108 -59Q110 -57 111 -56Q113 -56 115 -54Q118 -53 120 -52Q122 -52 125 -51Q128 -51 131 -51Q139 -51 147 -55Q155 -59 161 -68Q167 -77 171 -83Q176 -90 181 -105Q186 -120 187 -124Q189 -129 193 -144L259 -360Z' fill='%231F3B73'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <script>
@@ -12,8 +16,8 @@
     try { const s = sessionStorage.getItem('cbs'); if (s) document.documentElement.classList.add('busy'); } catch (e) {}
   </script>
   <style>
-    /* Round 7: the loading frame copies the app's own rules (round7 CSS_Browser.html / CSS_Mobile.html, screen 1)
-       so nothing moves when the app takes over. Class names follow round4/CONTRACT.md:
+    /* The loading frame copies the app's own rules (CSS_Browser.html / CSS_Mobile.html, screen 1)
+       so nothing moves when the app takes over. Class names match the app:
        main > .topbar > h1.title, .card > h2.sec > .field > .flab + .whobox.sk, then .actions (#switch.ghost, #go1.grey). */
     :root { --bg:#F2F2F2; --card:#FFFFFF; --ink:#141414; --mid:#444444; --soft:#767676; --line:#D6D6D6; --field:#767676; --fill:#F2F2F2; --shim:#EDEDED;
             --lime:#E2E800; --red:#C62828; --hover:#EDEDED; --press:#EFEFEF; --sh:0 1px 2px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.05); --gbtn:#FFFFFF;
@@ -69,7 +73,7 @@
     #msg.err { color: var(--red); }
     #msg.swap { opacity: 0; }
     #again[hidden] { display: none; }
-    /* Shake C (round 7): one quick, even shake of three small swings, everywhere. */
+    /* Shake C: one quick, even shake of three small swings, everywhere. */
     .shake { animation: shC .3s ease-in-out; }
 
     /* Phones: the same values as CSS_Mobile.html. */
@@ -171,7 +175,7 @@
   }
   const looksLikeToken = t => /^[A-Za-z0-9_\-]+={0,2}\.[A-Za-z0-9_\-]+={0,2}$/.test(String(t || ''));
 
-  /* ---------- Back button (round 9) ----------
+  /* ---------- Back button ----------
      The app tells this page which steps it is showing (screen 2, 3, 4, the details overlay, its boxes). This page keeps
      one browser history entry per step above its own entry, so Back, the iPhone swipe and Android back land on a step.
      On Back it tells the app how many steps are left, and the app goes back the same way its back arrows do.
@@ -277,7 +281,7 @@
     stopPoll();
     try { if (S.popup && !S.popup.closed) S.popup.close(); } catch (e) {}
     S.popup = null; S.phase = 'loading';
-    navApply([]);                                                       // round 9: the sign-in entry goes; the app adds its own
+    navApply([]);                                                       // the sign-in entry goes; the app adds its own
     busy(true); say('');
     try { sessionStorage.setItem('cbs', t); } catch (e) {}
     S.token = t; armExpiry();
@@ -316,10 +320,10 @@
     stopPoll(); clearTimeout(S.loadTimer); clearTimeout(S.readyTimer); clearTimeout(S.expTimer); clearTimeout(S.dropTimer); S.token = null;
     try { sessionStorage.removeItem('cbs'); } catch (e) {}
     S.phase = 'gate'; busy(false);
-    NAV.busy = false; NAV.app = null; navApply([]);                     // round 9: Back from the sign-in page leaves
+    NAV.busy = false; NAV.app = null; navApply([]);                     // Back from the sign-in page leaves
     $('gate').style.visibility = '';
     const app = $('app'); app.onload = null; app.classList.remove('on');
-    // round 9: a new, empty frame. Setting src to about:blank added history entries that made Back seem to do nothing.
+    // a new, empty frame. Setting src to about:blank added history entries that made Back seem to do nothing.
     setTimeout(() => { if (S.phase === 'gate' && $('app') === app) { const f = app.cloneNode(false); f.removeAttribute('src'); app.replaceWith(f); } }, 300);
     say(text || '', !!text);
   }
@@ -339,7 +343,7 @@
     }
     stopPoll();
     Object.assign(S, { phase: 'waiting', nonce: n, popup: p, started: Date.now(), backoff: 0 });
-    navApply(['signin']);                                               // round 9: Back while signing in cancels it
+    navApply(['signin']);                                               // Back while signing in cancels it
     busy(true); say('');
     S.hintTimer = setTimeout(() => {
       if (S.phase === 'waiting' && S.nonce === n) say('If the sign-in window shows an error or was closed, open it again.', false, true);
@@ -368,11 +372,11 @@
       try { e.source.postMessage({ type: 'ORG_AUTH_ACK' }, e.origin); } catch (x) {}
       openApp(e.data.session, 'message');
     } else if (!fromApp(e)) {
-      return;                                                           // round 9: everything below must come from our own app frame
+      return;                                                           // everything below must come from our own app frame
     } else if (type === 'app-ready') {
       NAV.app = e.source; NAV.origin = e.origin;
       reveal();                                                         // the app has painted the same frame: crossfade
-    } else if (type === 'nav') {                                        // round 9: Back button (the app's Page_Nav)
+    } else if (type === 'nav') {                                        // Back button (the app's Page_Nav)
       NAV.app = e.source; NAV.origin = e.origin;
       if (S.phase !== 'app' && S.phase !== 'loading') return;
       if (typeof e.data.busy === 'boolean') NAV.busy = e.data.busy;
