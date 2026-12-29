@@ -373,6 +373,8 @@
       openApp(e.data.session, 'message');
     } else if (!fromApp(e)) {
       return;                                                           // everything below must come from our own app frame
+    } else if (type === 'app-hello') {                                  // the app checks it is inside this page before it starts
+      try { e.source.postMessage({ type: 'gh-hello', n: String(e.data.n || '').slice(0, 64) }, e.origin); } catch (x) {}
     } else if (type === 'app-ready') {
       NAV.app = e.source; NAV.origin = e.origin;
       reveal();                                                         // the app has painted the same frame: crossfade
